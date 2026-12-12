@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 
 import type { Vector2Value } from '@/shared/events'
 import GameHud from '@/ui/components/GameHud.vue'
-import GameplayNotice from '@/ui/components/GameplayNotice.vue'
 import MobileControls from '@/ui/components/MobileControls.vue'
 
 const props = defineProps<{
@@ -12,10 +11,6 @@ const props = defineProps<{
   totalLevels: number
   anomalyTargetObjectId: string | null
   interactionHint: string | null
-  protectionNoticeVisible: boolean
-  protectionNoticeKey: string | null
-  mistakeChances: number
-  mistakeChanceCapacity: number
 }>()
 
 defineEmits<{
@@ -32,9 +27,6 @@ const interactionLabel = computed(() =>
     ? t('common.open')
     : t(props.interactionHint),
 )
-const protectionNotice = computed(() =>
-  props.protectionNoticeKey === null ? '' : t(props.protectionNoticeKey),
-)
 </script>
 
 <template>
@@ -43,13 +35,7 @@ const protectionNotice = computed(() =>
     :total-levels="totalLevels"
     :anomaly-target-object-id="anomalyTargetObjectId"
     :interaction-hint="interactionHint"
-    :mistake-chances="mistakeChances"
-    :mistake-chance-capacity="mistakeChanceCapacity"
     @menu="$emit('menu')"
-  />
-  <GameplayNotice
-    :visible="protectionNoticeVisible"
-    :message="protectionNotice"
   />
   <MobileControls
     :can-interact="interactionHint !== null"

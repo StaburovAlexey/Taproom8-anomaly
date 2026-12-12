@@ -19,12 +19,18 @@ describe('settings persistence', () => {
     vi.unstubAllGlobals()
   })
 
+  it('defaults to English and remembers a Russian language selection', () => {
+    expect(readSettings().language).toBe('en')
+    writeSettings({ ...readSettings(), language: 'ru' })
+    expect(readSettings().language).toBe('ru')
+  })
+
   it('uses 100% brightness by default', () => {
     expect(readSettings().brightness).toBe(1)
   })
 
   it('uses default brightness for settings saved before brightness support', () => {
-    values.set('september.settings', JSON.stringify({
+    values.set('taproom8.itch.settings', JSON.stringify({
       language: 'ru',
       graphics: 'normal',
       volume: { master: 1, music: 1, sfx: 1 },
@@ -34,7 +40,7 @@ describe('settings persistence', () => {
   })
 
   it('migrates the previous 50% default to 100%', () => {
-    values.set('september.settings', JSON.stringify({
+    values.set('taproom8.itch.settings', JSON.stringify({
       language: 'ru',
       graphics: 'normal',
       brightness: 0.5,
@@ -56,7 +62,7 @@ describe('settings persistence', () => {
   })
 
   it('uses default volume for settings saved before volume support', () => {
-    values.set('september.settings', JSON.stringify({
+    values.set('taproom8.itch.settings', JSON.stringify({
       language: 'ru',
       graphics: 'normal',
       brightness: 1,
@@ -77,7 +83,7 @@ describe('settings persistence', () => {
   })
 
   it('clamps invalid volume ranges when reading', () => {
-    values.set('september.settings', JSON.stringify({
+    values.set('taproom8.itch.settings', JSON.stringify({
       language: 'ru',
       graphics: 'normal',
       brightness: 1,

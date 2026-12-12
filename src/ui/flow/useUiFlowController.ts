@@ -9,46 +9,20 @@ import {
 } from '@/shared/events'
 import { setI18nLanguage } from '@/shared/i18n'
 import { useSettingsStore } from '@/ui/stores/settings'
-import {
-  yandexFullscreenAdvertising,
-  yandexRewardedAdvertising,
-  type FullscreenAdvertising,
-  type RewardedAdvertising,
-} from '@/platform/yandex'
 
 import { LoadingProgressAggregator } from './LoadingProgressAggregator'
 import { useUiFlowStore } from './uiFlow.store'
-import { useBoostsStore, type BoostProductId } from '@/ui/boosts/boosts.store'
 import type { CinematicTransitionIntent } from './uiFlow.types'
-import {
-  showHomeInterstitial,
-  type HomeInterstitialPlacement,
-} from './showHomeInterstitial'
 
-const PROTECTION_NOTICE_DURATION_MS = 3_000
-
-export interface UiFlowControllerOptions {
-  readonly advertising?: FullscreenAdvertising
-  readonly rewardedAdvertising?: RewardedAdvertising
-}
-
-export function useUiFlowController(options: UiFlowControllerOptions = {}) {
+export function useUiFlowController() {
   const flow = useUiFlowStore()
-  const boosts = useBoostsStore()
   const settings = useSettingsStore()
-  const advertising = options.advertising ?? yandexFullscreenAdvertising
-  const rewardedAdvertising = options.rewardedAdvertising
-    ?? yandexRewardedAdvertising
   const cleanups: Array<() => void> = []
   const loadingProgress = new LoadingProgressAggregator()
   let engineReady = false
   let audioReady = false
   let loadingFinished = false
   let readyReported = false
-  let homeInterstitialRunning = false
-  let pendingNoticeKey: string | null = null
-  let protectionNoticeTimer: number | null = null
-  let disposed = false
 
   function finishLoadingWhenReady(): void {
     if (!engineReady || !audioReady || loadingFinished) {
@@ -66,13 +40,7 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
     gameEventBus.emit('platform:ready', undefined)
   }
 
-  watch(
-    () => settings.language,
-    (language) => {
-      setI18nLanguage(language)
-    },
-    { immediate: true },
-  )
+  watch(() => settings.language, setI18nLanguage, { immediate: true })
 
   cleanups.push(
     gameEventBus.on('loading:progress', ({ progress, stage }) => {
@@ -133,15 +101,7 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
     }),
     gameEventBus.on(
       'round:resolved',
-      ({
-        completed,
-        mistakeProtected,
-        remainingMistakeChances,
-      }) => {
-        boosts.setActiveMistakeChances(remainingMistakeChances)
-        pendingNoticeKey = mistakeProtected
-          ? 'game.mistakeProtected'
-          : null
+      ({ completed }) => {
         if (!flow.beginTransition(completed ? 'show-completed' : 'advance-round')) {
           return
         }
@@ -162,36 +122,8 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
   }
 
   function setGameplayInput(enabled: boolean): void {
-    if (!enabled) {
-      hideProtectionNotice()
-    }
     gameEventBus.emit('gameplay:input-changed', { enabled })
     gameEventBus.emit('gameplay:activity-changed', { active: enabled })
-    if (enabled) {
-      showPendingProtectionNotice()
-    }
-  }
-
-  function hideProtectionNotice(): void {
-    if (protectionNoticeTimer !== null) {
-      window.clearTimeout(protectionNoticeTimer)
-      protectionNoticeTimer = null
-    }
-    flow.setProtectionNotice(false)
-  }
-
-  function showPendingProtectionNotice(): void {
-    if (pendingNoticeKey === null || flow.screen !== 'gameplay') {
-      return
-    }
-    const messageKey = pendingNoticeKey
-    pendingNoticeKey = null
-    hideProtectionNotice()
-    flow.setProtectionNotice(true, messageKey)
-    protectionNoticeTimer = window.setTimeout(() => {
-      protectionNoticeTimer = null
-      flow.setProtectionNotice(false)
-    }, PROTECTION_NOTICE_DURATION_MS)
   }
 
   function unlockAudio(): void {
@@ -219,51 +151,8 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
     if (!flow.beginTransition('start-session')) {
       return
     }
-    pendingNoticeKey = null
     setGameplayInput(false)
     gameEventBus.emit('game:run-requested', undefined)
-  }
-
-  async function showRewardedProtectionAd(): Promise<void> {
-    if (flow.screen !== 'preparation' || !boosts.beginRewardedAd()) {
-      return
-    }
-    let rewardGranted = false
-    try {
-      const result = await rewardedAdvertising.show({
-        onRewarded: () => {
-          rewardGranted = true
-          if (!disposed) {
-            boosts.finishRewardedAd(true)
-          }
-        },
-      })
-      if (disposed) {
-        return
-      }
-      if (!rewardGranted) {
-        boosts.finishRewardedAd(false)
-      }
-      if (result.status === 'error') {
-        gameEventBus.emit('engine:error', {
-          error: result.error,
-          context: 'Showing rewarded advertising for mistake protection.',
-          recoverable: true,
-        })
-      }
-    } catch (cause: unknown) {
-      if (disposed) {
-        return
-      }
-      boosts.finishRewardedAd(false)
-      gameEventBus.emit('engine:error', {
-        error: cause instanceof Error
-          ? cause
-          : new Error('Showing rewarded advertising.', { cause }),
-        context: 'Showing rewarded advertising for mistake protection.',
-        recoverable: true,
-      })
-    }
   }
 
   function resumeGameplay(): void {
@@ -284,33 +173,10 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
     gameEventBus.emit('game:pause-requested', undefined)
   }
 
-  async function returnHomeWithInterstitial(
-    placement: HomeInterstitialPlacement,
-  ): Promise<void> {
-    if (homeInterstitialRunning || flow.transitionRunning) {
-      return
+  function returnHome(): void {
+    if (flow.beginTransition('abandon-session')) {
+      setGameplayInput(false)
     }
-    homeInterstitialRunning = true
-    pendingNoticeKey = null
-    const interstitialRequest = showHomeInterstitial(advertising, placement)
-    setGameplayInput(false)
-    try {
-      await interstitialRequest
-    } finally {
-      homeInterstitialRunning = false
-    }
-    if (disposed) {
-      return
-    }
-    flow.beginTransition('abandon-session')
-  }
-
-  function requestAbandonSession(): void {
-    void returnHomeWithInterstitial('pause-menu')
-  }
-
-  function returnHomeFromCompleted(): void {
-    void returnHomeWithInterstitial('completed-menu')
   }
 
   function handleTransitionCovered(): void {
@@ -327,7 +193,7 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
     switch (intent) {
       case 'start-session':
         flow.showGameplay()
-        gameEventBus.emit('session:start-requested', boosts.activateRun())
+        gameEventBus.emit('session:start-requested', { mistakeChances: 0, speedMultiplier: 1 })
         return
       case 'advance-round':
         gameEventBus.emit('round:advance-requested', undefined)
@@ -336,7 +202,6 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
         gameEventBus.emit('session:abandon-requested', undefined)
         gameEventBus.emit('game:pause-requested', undefined)
         flow.showHome()
-        boosts.endRun()
         flow.revealTransition()
         return
       case 'show-completed':
@@ -365,32 +230,6 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
 
   function updateLanguage(language: Language): void {
     settings.setLanguage(language)
-  }
-
-  function openPreparation(): void {
-    if (flow.screen === 'completed') {
-      boosts.endRun()
-    }
-    flow.showPreparation()
-  }
-
-  function openBoostShop(): void {
-    if (flow.screen !== 'home' && flow.screen !== 'preparation') {
-      return
-    }
-    flow.showBoostShop(flow.screen)
-  }
-
-  function purchaseBoost(productId: BoostProductId): void {
-    void boosts.purchaseBoost(productId)
-  }
-
-  function retryPayments(): void {
-    void boosts.initialize()
-  }
-
-  function updateSpeedBoost(enabled: boolean): void {
-    boosts.setSpeedBoostEnabled(enabled)
   }
 
   function updateGraphics(graphics: GraphicsQuality): void {
@@ -437,9 +276,6 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
   }
 
   onScopeDispose(() => {
-    disposed = true
-    pendingNoticeKey = null
-    hideProtectionNotice()
     cleanups.forEach((cleanup) => cleanup())
   })
 
@@ -448,16 +284,10 @@ export function useUiFlowController(options: UiFlowControllerOptions = {}) {
     handleMenuClick,
     handleScreenEntered,
     startSession,
-    openPreparation,
-    openBoostShop,
-    purchaseBoost,
-    retryPayments,
-    updateSpeedBoost,
-    showRewardedProtectionAd,
     resumeGameplay,
     openPause,
-    requestAbandonSession,
-    returnHomeFromCompleted,
+    requestAbandonSession: returnHome,
+    returnHomeFromCompleted: returnHome,
     handleTransitionCovered,
     handleTransitionRevealed,
     updateLanguage,

@@ -14,7 +14,7 @@ export interface VolumeSettings {
   sfx: number
 }
 
-const STORAGE_KEY = 'september.settings'
+const STORAGE_KEY = 'taproom8.itch.settings'
 const SETTINGS_VERSION = 3
 const BRIGHTNESS_SETTINGS_VERSION = 2
 
@@ -28,7 +28,7 @@ export const DEFAULT_VOLUME: VolumeSettings = {
 }
 
 export const DEFAULT_SETTINGS: PersistedSettings = {
-  language: 'ru',
+  language: 'en',
   graphics: 'normal',
   brightness: 1,
   volume: DEFAULT_VOLUME,

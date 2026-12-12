@@ -1,5 +1,5 @@
 import { AudioManager } from '@/engine/audio'
-import { yandexGamesSdk, type YandexGamesSdk } from '@/platform/yandex'
+import type { YandexGamesSdk } from '@/platform/yandex'
 import {
   gameEventBus,
   type EventBus,
@@ -40,7 +40,7 @@ const defaultAudio: LifecycleAudio = {
 
 export class GameLifecycleCoordinator {
   private readonly eventBus: EventBus<GameEventMap>
-  private readonly sdk: YandexGamesSdk
+  private readonly sdk: YandexGamesSdk | undefined
   private readonly audio: LifecycleAudio
   private readonly browserDocument: LifecycleDocument | undefined
   private readonly browserWindow: LifecycleWindow | undefined
@@ -53,7 +53,7 @@ export class GameLifecycleCoordinator {
 
   public constructor(options: GameLifecycleCoordinatorOptions = {}) {
     this.eventBus = options.eventBus ?? gameEventBus
-    this.sdk = options.sdk ?? yandexGamesSdk
+    this.sdk = options.sdk
     this.audio = options.audio ?? defaultAudio
     this.browserDocument = options.document
       ?? (typeof document === 'undefined' ? undefined : document)
@@ -68,7 +68,7 @@ export class GameLifecycleCoordinator {
 
     this.cleanups.push(
       this.eventBus.on('platform:ready', () => {
-        void this.sdk.notifyReady().catch((cause: unknown) => {
+        void this.sdk?.notifyReady().catch((cause: unknown) => {
           this.reportError(cause, 'Reporting game readiness to Yandex Games.')
         })
       }),
@@ -82,9 +82,14 @@ export class GameLifecycleCoordinator {
         this.resumeGameWhenAvailable ||= resumeGame
         this.removePauseReason('advertising')
       }),
-      this.sdk.onPause(() => this.addPauseReason('sdk')),
-      this.sdk.onResume(() => this.removePauseReason('sdk')),
     )
+
+    if (this.sdk) {
+      this.cleanups.push(
+        this.sdk.onPause(() => this.addPauseReason('sdk')),
+        this.sdk.onResume(() => this.removePauseReason('sdk')),
+      )
+    }
 
     this.listen(this.browserDocument, 'visibilitychange', this.handleVisibility)
     this.listen(this.browserWindow, 'blur', this.handleBlur)
@@ -111,10 +116,10 @@ export class GameLifecycleCoordinator {
   private setGameplayActive(active: boolean): void {
     this.gameplayActive = active
     if (active && this.pauseReasons.size === 0) {
-      this.runSdkAction(() => this.sdk.startGameplay())
+      this.runSdkAction(() => this.sdk?.startGameplay())
       return
     }
-    this.runSdkAction(() => this.sdk.stopGameplay())
+    this.runSdkAction(() => this.sdk?.stopGameplay())
   }
 
   private addPauseReason(reason: PauseReason): void {
@@ -126,7 +131,7 @@ export class GameLifecycleCoordinator {
 
     this.audioWasUnlocked = this.audio.isUnlocked
     this.eventBus.emit('platform:pause-requested', undefined)
-    this.runSdkAction(() => this.sdk.stopGameplay())
+    this.runSdkAction(() => this.sdk?.stopGameplay())
     this.enqueueAudio(() => this.audio.suspend())
   }
 
@@ -152,7 +157,7 @@ export class GameLifecycleCoordinator {
       this.eventBus.emit('platform:resume-requested', undefined)
     }
     if (this.gameplayActive) {
-      this.runSdkAction(() => this.sdk.startGameplay())
+      this.runSdkAction(() => this.sdk?.startGameplay())
     }
   }
 

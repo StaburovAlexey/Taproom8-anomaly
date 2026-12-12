@@ -14,9 +14,6 @@ import type {
 defineProps<{
   devAnomalyOptions: readonly DevAnomalyOption[]
   devNextAnomalySelection: DevNextAnomalySelection
-  mistakeChances: number
-  mistakeChanceCapacity: number
-  speedMultiplier: 1 | 1.5
 }>()
 
 defineEmits<{
@@ -41,12 +38,6 @@ const isDev = import.meta.env.DEV
     <div v-else class="pause-menu__content">
       <BrandMark compact />
       <p class="pause-menu__objective">{{ t('game.objective') }}</p>
-      <div class="pause-menu__boosts">
-        <span>
-          {{ t('boosts.chancesHud') }}: {{ mistakeChances }} / {{ mistakeChanceCapacity }}
-        </span>
-        <span v-if="speedMultiplier === 1.5">{{ t('boosts.speedActive') }}</span>
-      </div>
       <nav
         class="pause-menu__actions"
         :aria-label="t('accessibility.pauseMenu')"

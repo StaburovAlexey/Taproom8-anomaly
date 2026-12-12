@@ -77,8 +77,7 @@ describe('GameCoordinator', () => {
     generate.mockRestore()
   })
 
-  it('uses mistake protection once and preserves the current level', () => {
-    const generate = vi.spyOn(GameSessionGenerator.prototype, 'generate')
+  it.each([1, 2])('ignores legacy %i extra chances and restarts on the first mistake', (mistakeChances) => {
     const bus = new EventBus<GameEventMap>()
     const coordinator = new GameCoordinator(bus)
     const started: RoundStartedEvent[] = []
@@ -88,80 +87,19 @@ describe('GameCoordinator', () => {
     coordinator.connect()
     emitLevelLoaded(bus)
 
-    bus.emit('session:start-requested', {
-      mistakeChances: 1,
-      speedMultiplier: 1,
-    })
+    bus.emit('session:start-requested', { mistakeChances, speedMultiplier: 1 })
     emitAnswer(bus, false)
     bus.emit('round:advance-requested', undefined)
-    const protectedLevel = started.at(-1)
-    expect(protectedLevel?.level).toBe(1)
+    const round = started.at(-1)
+    expect(round?.level).toBe(1)
 
-    emitAnswer(bus, !(protectedLevel?.hasAnomaly ?? false))
+    emitAnswer(bus, !(round?.hasAnomaly ?? false))
     expect(results.at(-1)).toMatchObject({
-      correct: false,
-      mistakeProtected: true,
-      nextLevel: 1,
-    })
-    bus.emit('round:advance-requested', undefined)
-    expect(started.at(-1)?.level).toBe(1)
-    expect(generate).toHaveBeenCalledTimes(1)
-
-    const repeatedLevel = started.at(-1)
-    emitAnswer(bus, !(repeatedLevel?.hasAnomaly ?? false))
-    expect(results.at(-1)).toMatchObject({
-      correct: false,
-      mistakeProtected: false,
-      nextLevel: 0,
+      correct: false, mistakeProtected: false, remainingMistakeChances: 0, nextLevel: 0,
     })
     bus.emit('round:advance-requested', undefined)
     expect(started.at(-1)?.level).toBe(0)
-    expect(generate).toHaveBeenCalledTimes(2)
-
     coordinator.dispose()
-    generate.mockRestore()
-  })
-
-  it('uses two mistake chances before resetting the session', () => {
-    const generate = vi.spyOn(GameSessionGenerator.prototype, 'generate')
-    const bus = new EventBus<GameEventMap>()
-    const coordinator = new GameCoordinator(bus)
-    const started: RoundStartedEvent[] = []
-    const results: GameEventMap['round:resolved'][] = []
-    bus.on('round:started', (round) => started.push(round))
-    bus.on('round:resolved', (result) => results.push(result))
-    coordinator.connect()
-    emitLevelLoaded(bus)
-
-    bus.emit('session:start-requested', {
-      mistakeChances: 2,
-      speedMultiplier: 1,
-    })
-    emitAnswer(bus, false)
-    bus.emit('round:advance-requested', undefined)
-
-    for (const remainingMistakeChances of [1, 0]) {
-      const round = started.at(-1)
-      emitAnswer(bus, !(round?.hasAnomaly ?? false))
-      expect(results.at(-1)).toMatchObject({
-        mistakeProtected: true,
-        remainingMistakeChances,
-        nextLevel: 1,
-      })
-      bus.emit('round:advance-requested', undefined)
-    }
-
-    const unprotectedRound = started.at(-1)
-    emitAnswer(bus, !(unprotectedRound?.hasAnomaly ?? false))
-    expect(results.at(-1)).toMatchObject({
-      mistakeProtected: false,
-      remainingMistakeChances: 0,
-      nextLevel: 0,
-    })
-    expect(generate).toHaveBeenCalledTimes(2)
-
-    coordinator.dispose()
-    generate.mockRestore()
   })
 
   it('keeps the current session when returning from the menu', () => {

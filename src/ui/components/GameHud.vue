@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import MistakeChanceIndicator from '@/ui/boosts/MistakeChanceIndicator.vue'
 
 const props = defineProps<{
   level: number
   totalLevels: number
   anomalyTargetObjectId: string | null
   interactionHint: string | null
-  mistakeChances: number
-  mistakeChanceCapacity: number
 }>()
 
 defineEmits<{
@@ -37,10 +34,6 @@ const interactionLabel = computed(() =>
             {{ t('dev.anomalyObject') }}: {{ anomalyTargetObjectId }}
           </span>
         </div>
-        <MistakeChanceIndicator
-          :chances="mistakeChances"
-          :capacity="mistakeChanceCapacity"
-        />
       </div>
       <button
         class="hud__menu"

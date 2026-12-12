@@ -5,7 +5,6 @@ import BrandMark from '@/ui/components/BrandMark.vue'
 import MenuButton from '@/ui/components/MenuButton.vue'
 defineEmits<{
   start: []
-  shop: []
   settings: []
   about: []
 }>()
@@ -24,10 +23,6 @@ const { t } = useI18n()
         :label="t('menu.start')"
         variant="primary"
         @press="$emit('start')"
-      />
-      <MenuButton
-        :label="t('boosts.openShop')"
-        @press="$emit('shop')"
       />
       <MenuButton
         :label="t('menu.settings')"

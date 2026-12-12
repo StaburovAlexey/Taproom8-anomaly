@@ -53,7 +53,6 @@ export class GameCoordinator {
   private nextAnomalySelection: DevNextAnomalySelection = { kind: 'random' }
   private session: GameSession | null = null
   private resolving = false
-  private mistakeChances = 0
 
   public constructor(
     private readonly eventBus: EventBus<GameEventMap> = gameEventBus,
@@ -65,10 +64,8 @@ export class GameCoordinator {
     }
 
     this.cleanups.push(
-      this.eventBus.on('session:start-requested', (configuration) => {
-        this.startSession(
-          configuration.mistakeChances,
-        )
+      this.eventBus.on('session:start-requested', () => {
+        this.startSession()
       }),
       this.eventBus.on('level:loaded', ({ anomalyDefinitions }) => {
         this.anomalyDefinitions = [...anomalyDefinitions]
@@ -95,11 +92,10 @@ export class GameCoordinator {
     this.cleanups.length = 0
   }
 
-  private startSession(mistakeChances: number): void {
+  private startSession(): void {
     this.anomalyManager.reset()
     this.session = this.generateSession()
     this.resolving = false
-    this.mistakeChances = Math.max(0, Math.floor(mistakeChances))
     AnalyticsManager.goal('session_started')
     this.startCurrentRound()
   }
@@ -108,7 +104,6 @@ export class GameCoordinator {
     this.anomalyManager.reset()
     this.session = null
     this.resolving = false
-    this.mistakeChances = 0
     this.resetDevAnomalySelection()
   }
 
@@ -140,15 +135,10 @@ export class GameCoordinator {
     }
 
     this.resolving = true
-    const result = this.session.evaluateAnswer(answer, {
-      protectMistake: this.mistakeChances > 0,
-    })
-    if (result.mistakeProtected) {
-      this.mistakeChances -= 1
-    }
+    const result = this.session.evaluateAnswer(answer)
     this.anomalyManager.reset()
 
-    if (!result.isCorrect && !result.mistakeProtected) {
+    if (!result.isCorrect) {
       this.session = this.generateSession()
     }
 
@@ -160,8 +150,8 @@ export class GameCoordinator {
 
     this.eventBus.emit('round:resolved', {
       correct: result.isCorrect,
-      mistakeProtected: result.mistakeProtected,
-      remainingMistakeChances: this.mistakeChances,
+      mistakeProtected: false,
+      remainingMistakeChances: 0,
       selectedAnswer: result.answeredHasAnomaly,
       nextLevel: result.currentLevel ?? result.previousLevel,
       completed: result.completed,
