@@ -6,6 +6,7 @@ import { GameCoordinator } from '@/app/runtime/GameCoordinator'
 import { GameLifecycleCoordinator } from '@/app/runtime/GameLifecycleCoordinator'
 import { AudioManager } from '@/engine/audio'
 import '@/engine/audio'
+import { startItchTelemetry } from '@/shared/analytics/itchTelemetry'
 import { gameEventBus } from '@/shared/events'
 import { i18n, setI18nLanguage } from '@/shared/i18n'
 import { publicAssetUrl } from '@/shared/assets/publicAssetUrl'
@@ -13,6 +14,7 @@ import { useSettingsStore } from '@/ui/stores/settings'
 import '@/ui/styles/global.css'
 
 export function bootstrap(): void {
+  const stopTelemetry = startItchTelemetry()
   const gameCoordinator = new GameCoordinator()
   const lifecycleCoordinator = new GameLifecycleCoordinator()
   gameCoordinator.connect()
@@ -54,6 +56,7 @@ export function bootstrap(): void {
   })
 
   import.meta.hot?.dispose(() => {
+    stopTelemetry()
     gameCoordinator.dispose()
     lifecycleCoordinator.dispose()
     app.unmount()
