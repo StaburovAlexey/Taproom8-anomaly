@@ -35,6 +35,8 @@ export function startItchTelemetry(): () => void {
   let resetOnNextRound = false
   let runActiveMs = 0
   let activeSince: number | null = null
+  let gameplayActive = false
+  let platformPaused = false
   let ready = false
   let loadError = false
 
@@ -43,12 +45,21 @@ export function startItchTelemetry(): () => void {
       body:JSON.stringify({id:crypto.randomUUID(),sessionId,playerId,kind,device,build,...extra})}).catch(()=>{})
   }
   const activeTime = () => Math.min(86_400_000, Math.round(runActiveMs + (activeSince===null ? 0 : performance.now()-activeSince)))
+  const syncClock = () => {
+    if (runId && gameplayActive && !platformPaused) {
+      activeSince ??= performance.now()
+    } else if (activeSince !== null) {
+      runActiveMs += performance.now() - activeSince
+      activeSince = null
+    }
+  }
   const begin = () => {
     runId = crypto.randomUUID()
     resetOnNextRound = false
     runActiveMs = 0
     activeSince = null
     round = null
+    syncClock()
     send('run_started', {runId})
   }
   const cleanups = [
@@ -63,11 +74,12 @@ export function startItchTelemetry(): () => void {
     gameEventBus.on('session:start-requested', begin),
     gameEventBus.on('session:abandon-requested', () => {runId=null; round=null; activeSince=null}),
     gameEventBus.on('gameplay:activity-changed', ({active}) => {
-      if (active && runId && activeSince===null) activeSince=performance.now()
-      if (!active && activeSince!==null) {
-        runActiveMs+=performance.now()-activeSince
-        activeSince=null
-      }
+      gameplayActive = active
+      syncClock()
+    }),
+    gameEventBus.on('platform:pause-state-changed', ({paused}) => {
+      platformPaused = paused
+      syncClock()
     }),
     gameEventBus.on('round:started', ({level,anomalyId}) => {
       if(resetOnNextRound && level===0) begin()

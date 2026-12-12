@@ -105,6 +105,7 @@ export interface RunBoostConfiguration {
 
 export interface GameEventMap {
   'platform:ready': void;
+  'platform:pause-state-changed': { paused: boolean };
   'platform:pause-requested': void;
   'platform:resume-requested': void;
   'gameplay:activity-changed': { readonly active: boolean };

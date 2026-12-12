@@ -130,6 +130,7 @@ export class GameLifecycleCoordinator {
     }
 
     this.audioWasUnlocked = this.audio.isUnlocked
+    this.eventBus.emit('platform:pause-state-changed', { paused: true })
     this.eventBus.emit('platform:pause-requested', undefined)
     this.runSdkAction(() => this.sdk?.stopGameplay())
     this.enqueueAudio(() => this.audio.suspend())
@@ -140,6 +141,7 @@ export class GameLifecycleCoordinator {
       return
     }
 
+    this.eventBus.emit('platform:pause-state-changed', { paused: false })
     const shouldResumeGame = this.resumeGameWhenAvailable
     const shouldRestoreGameplayAudio = shouldResumeGame || this.gameplayActive
     if (this.audioWasUnlocked) {
