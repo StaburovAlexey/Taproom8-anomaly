@@ -1,3 +1,4 @@
+> 🎮 **[Играть в Taproom 8 на itch.io](https://gilbertfrost1993.itch.io/taproom-8)**
 > 🎮 **[Играть в Taproom 8 на Яндекс Играх](https://yandex.ru/games/app/taproom-8-555243)**
 
 # Taproom 8 — браузерная 3D-игра с поиском аномалий
